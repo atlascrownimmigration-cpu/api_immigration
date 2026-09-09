@@ -5,12 +5,8 @@ import mongoose from "mongoose";
 // Helper to validate MongoDB ObjectId
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-// Helper to get origin
-const getOrigin = (req) => req.query.origin || req.body.origin || req.query.userorigin || req.body.userorigin;
-
 const createEmploye = async (req, res) => {
   try {
-    const origin = getOrigin(req);
     const { username, password } = req.body;
 
     if (!username || !password) {
@@ -25,8 +21,7 @@ const createEmploye = async (req, res) => {
     const newEmploye = new User({
       username,
       password,
-      role: "employe",
-      ...(origin && { origin: typeof origin === "string" ? origin.toLowerCase().trim() : origin })
+      role: "employe"
     });
 
     await newEmploye.save();
@@ -36,8 +31,7 @@ const createEmploye = async (req, res) => {
       user: {
         id: newEmploye._id,
         username: newEmploye.username,
-        role: newEmploye.role,
-        origin: newEmploye.origin
+        role: newEmploye.role
       }
     });
   } catch (error) {
@@ -51,11 +45,6 @@ const createEmploye = async (req, res) => {
 
 const createUser = async (req, res) => {
   try {
-    const origin = getOrigin(req);
-    if (!origin) {
-      return res.status(400).json({ message: "Origin is required" });
-    }
-
     const { username, password } = req.body;
 
     if (!username || !password) {
@@ -70,8 +59,7 @@ const createUser = async (req, res) => {
     const newUser = new User({
       username,
       password,
-      role: "user",
-      origin: typeof origin === "string" ? origin.toLowerCase().trim() : origin
+      role: "user"
     });
 
     await newUser.save();
@@ -81,8 +69,7 @@ const createUser = async (req, res) => {
       user: {
         id: newUser._id,
         username: newUser.username,
-        role: newUser.role,
-        origin: newUser.origin
+        role: newUser.role
       }
     });
   } catch (error) {
@@ -96,13 +83,7 @@ const createUser = async (req, res) => {
 
 const getUsers = async (req, res) => {
   try {
-    const origin = getOrigin(req);
-    if (!origin) {
-      return res.status(400).json({ message: "Origin is required" });
-    }
-
-    const normalizedOrigin = typeof origin === "string" ? origin.toLowerCase().trim() : origin;
-    const users = await User.find({ role: "user", origin: normalizedOrigin }).select("-password");
+    const users = await User.find({ role: "user" }).select("-password");
     res.status(200).json(users);
   } catch (error) {
     console.error("Get users error:", error);
@@ -112,18 +93,12 @@ const getUsers = async (req, res) => {
 
 const updateUser = async (req, res) => {
   try {
-    const origin = getOrigin(req);
-    if (!origin) {
-      return res.status(400).json({ message: "Origin is required" });
-    }
-
     const { id } = req.params;
     if (!isValidObjectId(id)) {
       return res.status(400).json({ message: "Invalid user ID format" });
     }
 
-    const normalizedOrigin = typeof origin === "string" ? origin.toLowerCase().trim() : origin;
-    const user = await User.findOne({ _id: id, origin: normalizedOrigin });
+    const user = await User.findById(id);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
@@ -143,8 +118,7 @@ const updateUser = async (req, res) => {
       user: {
         id: user._id,
         username: user.username,
-        role: user.role,
-        origin: user.origin
+        role: user.role
       }
     });
   } catch (error) {
@@ -158,24 +132,18 @@ const updateUser = async (req, res) => {
 
 const deleteUser = async (req, res) => {
   try {
-    const origin = getOrigin(req);
-    if (!origin) {
-      return res.status(400).json({ message: "Origin is required" });
-    }
-
     const { id } = req.params;
     if (!isValidObjectId(id)) {
       return res.status(400).json({ message: "Invalid user ID format" });
     }
 
-    const normalizedOrigin = typeof origin === "string" ? origin.toLowerCase().trim() : origin;
-    const user = await User.findOneAndDelete({ _id: id, origin: normalizedOrigin });
+    const user = await User.findByIdAndDelete(id);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Also delete associated visas for this user and origin
-    await Visa.deleteMany({ userId: id, visaorigin: normalizedOrigin });
+    // Also delete associated visas for this user
+    await Visa.deleteMany({ userId: id });
 
     res.status(200).json({ message: "User deleted successfully" });
   } catch (error) {
