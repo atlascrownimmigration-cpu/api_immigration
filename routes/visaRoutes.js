@@ -18,6 +18,11 @@ router.delete('/:id', authorize(['admin', 'employe']), visaController.deleteVisa
 
 // GET routes (Accessible by users for their own visas, or by admin/employe)
 router.get('/user/:userId', visaController.getVisasByUser);
+router.get('/application-type/:applicationType', visaController.getVisasByApplicationType);
+router.get('/type/:applicationType', visaController.getVisasByApplicationType);
+router.get('/visa', (req, res, next) => { req.params.applicationType = 'visa'; next(); }, visaController.getVisasByApplicationType);
+router.get('/sponsorship', (req, res, next) => { req.params.applicationType = 'sponsorship'; next(); }, visaController.getVisasByApplicationType);
+router.get('/aewv', (req, res, next) => { req.params.applicationType = 'aewv'; next(); }, visaController.getVisasByApplicationType);
 router.get('/', authorize(['admin', 'employe']), visaController.getAllVisas);
 
 export default router;

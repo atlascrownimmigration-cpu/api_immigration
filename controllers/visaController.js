@@ -12,7 +12,7 @@ const ALLOWED_VISA_FIELDS = [
   'applicationType', 'status', 'fullName', 'employer', 'jobTitle', 'type', 'trn', 'visaorigin',
   'documentUrl', 'document', 'biometricsNumber', 'dateOfBiometricsEnrolment',
   'biometricsExpiryDate', 'uci', 'applicationNumber', 'receiveDate',
-  'medicalExaminationPassDate', 'documentReviewDate', 'latestUpdate'
+  'medicalExaminationPassDate', 'documentReviewDate', 'latestUpdate', 'documents'
 ];
 
 // Helper to pick only allowed fields from request body
@@ -33,7 +33,7 @@ const sanitizeBody = (body) => {
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 // Helper to get origin
-const getOrigin = (req) => req.query.origin || req.body.origin;
+const getOrigin = (req) => req.query?.origin || req.body?.origin;
 
 export const createVisa = async (req, res) => {
   try {
@@ -42,10 +42,29 @@ export const createVisa = async (req, res) => {
 
     const sanitizedData = sanitizeBody(req.body);
     sanitizedData.visaorigin = origin; // Force the origin
-
     sanitizedData.document = [];
 
-    if (req.body.document && typeof req.body.document === 'string' && req.body.document.startsWith('data:')) {
+    if (req.body.document && Array.isArray(req.body.document)) {
+      for (const doc of req.body.document) {
+        if (doc.url) {
+          sanitizedData.document.push({
+            name: doc.name || doc.documentName,
+            url: doc.url
+          });
+        } else if (doc.document && typeof doc.document === 'string' && doc.document.startsWith('data:')) {
+          if (!doc.documentName) {
+            return res.status(400).json({ message: 'Document name is required for all uploaded files' });
+          }
+          const uploadResponse = await cloudinary.uploader.upload(doc.document, {
+            folder: 'immigration_documents'
+          });
+          sanitizedData.document.push({
+            name: doc.documentName,
+            url: uploadResponse.secure_url
+          });
+        }
+      }
+    } else if (req.body.document && typeof req.body.document === 'string' && req.body.document.startsWith('data:')) {
       // Upload base64 document to Cloudinary
       if (!req.body.documentName) {
         return res.status(400).json({ message: 'Document name is required' });
@@ -112,13 +131,33 @@ export const updateVisa = async (req, res) => {
 
     const sanitizedData = sanitizeBody(req.body);
 
-    sanitizedData.document = [];  
+    sanitizedData.document = [];
 
     // Prevent changing visaGrantNumber and visaorigin via update to avoid confusion
     delete sanitizedData.visaGrantNumber;
     delete sanitizedData.visaorigin;
 
-    if (req.body.document && typeof req.body.document === 'string' && req.body.document.startsWith('data:')) {
+    if (req.body.documents && Array.isArray(req.body.documents)) {
+      for (const doc of req.body.documents) {
+        if (doc.url) {
+          sanitizedData.document.push({
+            name: doc.name || doc.documentName,
+            url: doc.url
+          });
+        } else if (doc.document && typeof doc.document === 'string' && doc.document.startsWith('data:')) {
+          if (!doc.documentName) {
+            return res.status(400).json({ message: 'Document name is required for all uploaded files' });
+          }
+          const uploadResponse = await cloudinary.uploader.upload(doc.document, {
+            folder: 'immigration_documents'
+          });
+          sanitizedData.document.push({
+            name: doc.documentName,
+            url: uploadResponse.secure_url
+          });
+        }
+      }
+    } else if (req.body.document && typeof req.body.document === 'string' && req.body.document.startsWith('data:')) {
       // Upload base64 document to Cloudinary
       if (!req.body.documentName) {
         return res.status(400).json({ message: 'Document name is required' });
@@ -237,11 +276,61 @@ export const getVisasByUser = async (req, res) => {
       return res.status(403).json({ message: 'Forbidden. You can only access your own visas.' });
     }
 
-    const visas = await Visa.find({ userId, visaorigin: origin });
+    const query = { userId, visaorigin: origin };
+
+    if (req.query.applicationType) {
+      const appType = req.query.applicationType.toLowerCase();
+      const allowedTypes = ['visa', 'sponsorship', 'aewv'];
+      if (!allowedTypes.includes(appType)) {
+        return res.status(400).json({
+          message: `Invalid application type. Supported types are ${allowedTypes.join(', ')}`
+        });
+      }
+      query.applicationType = appType;
+    }
+
+    const visas = await Visa.find(query);
     res.status(200).json({ visas });
   } catch (error) {
     console.error('Get visas by user error:', error);
     res.status(500).json({ message: 'Server error while fetching visas' });
+  }
+};
+
+export const getVisasByApplicationType = async (req, res) => {
+  try {
+    const origin = getOrigin(req);
+    if (!origin) return res.status(400).json({ message: 'Origin is required' });
+
+    const applicationType = (req.params.applicationType || req.query.applicationType)?.toLowerCase();
+
+    const allowedTypes = ['visa', 'sponsorship', 'aewv'];
+    if (!applicationType || !allowedTypes.includes(applicationType)) {
+      return res.status(400).json({
+        message: `Invalid application type. Supported types are ${allowedTypes.join(', ')}`
+      });
+    }
+
+    let query = {
+      visaorigin: origin,
+      applicationType
+    };
+
+    // If user role, only fetch their own visas
+    if (req.user.role === 'user') {
+      query.userId = req.user._id;
+    } else if (req.query.userId) {
+      if (!isValidObjectId(req.query.userId)) {
+        return res.status(400).json({ message: 'Invalid user ID format' });
+      }
+      query.userId = req.query.userId;
+    }
+
+    const visas = await Visa.find(query).populate('userId', 'username email origin');
+    res.status(200).json({ visas });
+  } catch (error) {
+    console.error('Get visas by application type error:', error);
+    res.status(500).json({ message: 'Server error while fetching visas by application type' });
   }
 };
 
@@ -254,7 +343,21 @@ export const getAllVisas = async (req, res) => {
     if (req.user.role === 'user') {
       return res.status(403).json({ message: 'Forbidden.' });
     }
-    const visas = await Visa.find({ visaorigin: origin }).populate('userId', 'username email');
+
+    const query = { visaorigin: origin };
+
+    if (req.query.applicationType) {
+      const appType = req.query.applicationType.toLowerCase();
+      const allowedTypes = ['visa', 'sponsorship', 'aewv'];
+      if (!allowedTypes.includes(appType)) {
+        return res.status(400).json({
+          message: `Invalid application type. Supported types are ${allowedTypes.join(', ')}`
+        });
+      }
+      query.applicationType = appType;
+    }
+
+    const visas = await Visa.find(query).populate('userId', 'username email origin');
     res.status(200).json({ visas });
   } catch (error) {
     console.error('Get all visas error:', error);

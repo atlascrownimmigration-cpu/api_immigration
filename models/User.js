@@ -16,6 +16,13 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['user', 'employe', 'admin'],
     default: 'user'
+  },
+  origin: {
+    type: String,
+    enum: ['nz', 'au', 'ca'],
+    trim: true,
+    lowercase: true,
+    required: false
   }
 }, {
   timestamps: true
