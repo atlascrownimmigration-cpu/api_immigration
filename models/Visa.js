@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 const visaSchema = new mongoose.Schema({
   applicationType: {
     type: String,
-    enum: ['visa', 'sponsorship', 'aewv'],
     default: 'visa'
   },
   userId: {
@@ -25,7 +24,6 @@ const visaSchema = new mongoose.Schema({
   },
   visaorigin: {
     type: String,
-    enum: ['nz', 'au', 'ca'],
     required: true
   },
   documentNumber: {
@@ -153,3 +151,6 @@ const visaSchema = new mongoose.Schema({
 
 const Visa = mongoose.model('Visa', visaSchema);
 export default Visa;
+
+
+

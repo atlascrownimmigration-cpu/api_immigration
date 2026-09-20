@@ -19,7 +19,6 @@ const userSchema = new mongoose.Schema({
   },
   origin: {
     type: String,
-    enum: ['nz', 'au', 'ca'],
     trim: true,
     lowercase: true,
     required: false
@@ -44,3 +43,5 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 
 const User = mongoose.model('User', userSchema);
 export default User;
+
+
