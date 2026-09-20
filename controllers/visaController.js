@@ -66,7 +66,8 @@ export const createVisa = async (req, res) => {
       }
     } else if (req.body.document && typeof req.body.document === 'string' && req.body.document.startsWith('data:')) {
       // Upload base64 document to Cloudinary
-      if (!req.body.documentName) {
+      const docName = Array.isArray(req.body.documentName) ? req.body.documentName[0] : req.body.documentName;
+      if (!docName) {
         return res.status(400).json({ message: 'Document name is required' });
       };
 
@@ -76,12 +77,12 @@ export const createVisa = async (req, res) => {
       
       sanitizedData.document.push(
         {
-          name: req.body.documentName,
+          name: docName,
           url: uploadResponse.secure_url
         }
       )
     } else if (req.file && req.file.path) {
-      const documentName = req.body.documentName;
+      const documentName = Array.isArray(req.body.documentName) ? req.body.documentName[0] : req.body.documentName;
 
       if(!documentName){
         return res.status(400).json({ message: 'Document name is required' });
@@ -159,7 +160,8 @@ export const updateVisa = async (req, res) => {
       }
     } else if (req.body.document && typeof req.body.document === 'string' && req.body.document.startsWith('data:')) {
       // Upload base64 document to Cloudinary
-      if (!req.body.documentName) {
+      const docName = Array.isArray(req.body.documentName) ? req.body.documentName[0] : req.body.documentName;
+      if (!docName) {
         return res.status(400).json({ message: 'Document name is required' });
       };
 
@@ -169,12 +171,12 @@ export const updateVisa = async (req, res) => {
       
       sanitizedData.document.push(
         {
-          name: req.body.documentName,
+          name: docName,
           url: uploadResponse.secure_url
         }
       )
     } else if (req.file && req.file.path) {
-      const documentName = req.body.documentName;
+      const documentName = Array.isArray(req.body.documentName) ? req.body.documentName[0] : req.body.documentName;
 
       if(!documentName){
         return res.status(400).json({ message: 'Document name is required' });
