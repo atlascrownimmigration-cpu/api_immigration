@@ -11,3 +11,5 @@
 [build.environment]
   # Netlify Server requires Node.js 24 or later.
   NODE_VERSION = "24"
+  SECRETS_SCAN_OMIT_KEYS = "NODE_ENV"
+  
