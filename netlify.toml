@@ -1,0 +1,13 @@
+# Express API (Node.js, npm) deployed as a Netlify Server.
+# There is no frontend build step: Netlify installs dependencies from
+# package-lock.json and runs the Express app from netlify/server/index.mjs.
+
+[build]
+  # Nothing to compile. Create an empty publish folder so the repository
+  # source files are not served as static files.
+  command = "mkdir -p public"
+  publish = "public"
+
+[build.environment]
+  # Netlify Server requires Node.js 24 or later.
+  NODE_VERSION = "24"
