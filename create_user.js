@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import User from './models/User.js';
 
 
+
 dotenv.config();
 
 const MONGODB_URI = process.env.MONGO_URI;
